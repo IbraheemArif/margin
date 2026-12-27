@@ -189,10 +189,11 @@ Nothing may hold the main thread long enough to be felt while somebody scrolls, 
 
 ```sh
 swift run -c release desk-check measure
+swift run -c release desk-check measure seen form
 MARGIN_STRESS=small MARGIN_STRESS_DIR=<folder> swift test --filter stress
 ```
 
-The first measures the window with 500 pages. In a window that nobody can see, SwiftUI goes through its animations as often as it can, so there it is let do so once a frame. The second tries the stress tests on short documents, in about a quarter of an hour. With `full` instead of `small` they take up to an hour and a few gigabytes. [PERFORMANCE.md](PERFORMANCE.md) has the results, and says how to choose the number of pages. A change that does something for every page belongs in `StressTests.swift`, at 1,000 and 5,000 pages. If it can be guarded cheaply, add a test to `LargeTests.swift` as well.
+The first measures the window with 500 pages. In a window that nobody can see, SwiftUI goes through its animations as often as it can, so there it is let do so once a frame. The second plays fingers that change the size of the pages, and says what somebody sees in each picture of the screen: how sharp the print is, whether the notes are level, and whether anything moves once the fingers are lifted. A change to zooming is judged by that and not by how quick it is, because a zoom that was quick and looked wrong is how 0.11 went out. The third tries the stress tests on short documents, in about a quarter of an hour. With `full` instead of `small` they take up to an hour and a few gigabytes. [PERFORMANCE.md](PERFORMANCE.md) has the results, and says how to choose the number of pages. A change that does something for every page belongs in `StressTests.swift`, at 1,000 and 5,000 pages. If it can be guarded cheaply, add a test to `LargeTests.swift` as well.
 
 ## With made-up people who have never seen it
 

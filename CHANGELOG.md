@@ -12,6 +12,10 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - Pinching again and again goes on from where the page is, without a stop in between.
 - The same goes for scrolling with Command held down, and for dragging the size in the toolbar.
 
+**Also**
+
+- What you type into a note in the margin still goes there if you scroll far away meanwhile.
+- When you zoom out from very close, a blacked out area is black all over at once.
 - If you press *Save…* or *Send a copy* again while the last look is being made, it isn't started over, so nobody waits twice as long.
 
 ## [0.11.1] - 2026-12-26
